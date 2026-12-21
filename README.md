@@ -201,20 +201,21 @@ the enum. Enumeration is specialized to canonical one-through-four-part
 series/parallel shapes, not a fully arbitrary-N generator. No bridges or
 other non-series-parallel circuits are enumerated.
 
-For n=4 the five root-series forms and their dual root-parallel forms are:
+The table gives the five four-part series forms and their parallel duals.
+The `||` operator denotes a parallel connection.
 
 | Type | Formula |
 |---|---|
-| Series | R1+R2+R3+R4 |
-| Parallel | R1||R2||R3||R4 |
-| SeriesParallelPair | R1+R2+(R3||R4) |
-| ParallelSeriesPair | R1||R2||(R3+R4) |
-| SeriesParallelPairs | (R1||R2)+(R3||R4) |
-| ParallelSeriesPairs | (R1+R2)||(R3+R4) |
-| SeriesParallelTriple | R1+(R2||R3||R4) |
-| ParallelSeriesTriple | R1||(R2+R3+R4) |
-| SeriesParallelSeries | R1+(R2||(R3+R4)) |
-| ParallelSeriesParallel | R1||(R2+(R3||R4)) |
+| Series | `R1+R2+R3+R4` |
+| Parallel | `R1\|\|R2\|\|R3\|\|R4` |
+| SeriesParallelPair | `R1+R2+(R3\|\|R4)` |
+| ParallelSeriesPair | `R1\|\|R2\|\|(R3+R4)` |
+| SeriesParallelPairs | `(R1\|\|R2)+(R3\|\|R4)` |
+| ParallelSeriesPairs | `(R1+R2)\|\|(R3+R4)` |
+| SeriesParallelTriple | `R1+(R2\|\|R3\|\|R4)` |
+| ParallelSeriesTriple | `R1\|\|(R2+R3+R4)` |
+| SeriesParallelSeries | `R1+(R2\|\|(R3+R4))` |
+| ParallelSeriesParallel | `R1\|\|(R2+(R3\|\|R4))` |
 
 formulaToString(type,count) gives the symbolic expression referring to the
 four Resistor fields; typeToString returns the topology name.
