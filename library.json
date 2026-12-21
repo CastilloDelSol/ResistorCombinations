@@ -1,15 +1,14 @@
 {
   "name": "ResistorCombinations",
-  "version": "0.5.0",
-  "description": "Header-only enumeration and search of series/parallel resistor networks with inventory and power limits.",
+  "version": "0.6.0",
+  "description": "Header-only C++11 library for inventory-aware series/parallel resistor enumeration, nearest search, electrical limits and allocation-free sorting.",
+  "keywords": ["resistor", "series", "parallel", "electronics", "esp32"],
+  "authors": [{"name": "ResistorCombinations contributors"}],
   "repository": {
     "type": "git",
     "url": "https://github.com/CastilloDelSol/ResistorCombinations.git"
   },
-  "frameworks": ["arduino"],
-  "platforms": ["espressif32"],
-  "headers": ["ResistorCombinations.h"],
-  "export": {
-    "include": ["src", "examples", "README.md", "library.properties"]
-  }
+  "frameworks": "arduino",
+  "platforms": "espressif32",
+  "headers": "ResistorCombinations.h"
 }

@@ -173,7 +173,15 @@ public:
                        double rMax=std::numeric_limits<double>::infinity(),
                        std::size_t maxResistors=3, bool allowRepeated=true,
                        double minPowerW=0.0) const {
-        auto sink = [&](const std::size_t*, const Combo& c) { callback(c); };
+        auto sink = [&](const std::size_t* indices, ComboType type,
+                        std::size_t count, double) -> CandidateResult {
+            const CandidateResult eligible=checkPower(indices,type,count,minPowerW);
+            if (eligible!=CandidateResult::Accept) return eligible;
+            Combo c;
+            if (!makeCombo(type,count,indices,c)) return CandidateResult::NumericError;
+            callback(c);
+            return CandidateResult::Accept;
+        };
         return scan(sink, rMin, rMax, maxResistors, allowRepeated, minPowerW);
     }
 
@@ -198,23 +206,18 @@ public:
         if (!workspace && capacity != 0) return {Status::InvalidOptions,0};
         if (count_ > 16384UL) return {Status::InvalidCatalogue,0};
         std::size_t used = 0;
-        auto sink = [&](const std::size_t* indices, const Combo& c) {
-            if (used == capacity) return;
-            const SortEntry entry = makeEntry(indices,c);
-            std::size_t lo=0, hi=used;
-            while (lo<hi) {
-                const std::size_t mid=lo+(hi-lo)/2;
-                if (entry.resistance < workspace[mid].resistance) hi=mid;
-                else lo=mid+1;
-            }
-            if (lo<used)
-                std::memmove(workspace+lo+1,workspace+lo,(used-lo)*sizeof(SortEntry));
-            workspace[lo]=entry;
-            ++used;
+        auto sink = [&](const std::size_t* indices, ComboType type,
+                        std::size_t count, double resistance) -> CandidateResult {
+            const CandidateResult eligible=checkPower(indices,type,count,minPowerW);
+            if (eligible!=CandidateResult::Accept) return eligible;
+            // Keep counting after the workspace fills, without insertion sorting.
+            if (used<capacity) workspace[used++]=makeEntry(indices,type,count,resistance);
+            return CandidateResult::Accept;
         };
         const ScanResult result=scan(sink,rMin,rMax,maxResistors,allowRepeated,minPowerW);
         if (!result) return result;
         if (result.count>capacity) return {Status::BufferTooSmall,result.count};
+        sortEntries(workspace,used);
         for (std::size_t i=0;i<used;++i) {
             Combo c;
             if (!makeCombo(workspace[i],c)) return {Status::NumericError,i};
@@ -253,20 +256,31 @@ public:
         const double target=options.targetResistance;
         SortEntry best[N];
         std::size_t used=0;
-        auto sink=[&](const std::size_t* indices,const Combo& c) {
-            const double error=std::fabs(c.result-target);
+        auto sink=[&](const std::size_t* indices, ComboType type,
+                      std::size_t count, double resistance) -> CandidateResult {
+            const double error=std::fabs(resistance-target);
+            // Fast path: reject noncompetitive candidates before binary search
+            // and before doing any power/uncertainty/temperature calculations.
+            if (used==N) {
+                const double worst=std::fabs(best[N-1].resistance-target);
+                if (error>worst || (error==worst && count>=best[N-1].count()))
+                    return CandidateResult::Skip;
+            }
+            const CandidateResult eligible=checkPower(indices,type,count,options.minPowerW);
+            if (eligible!=CandidateResult::Accept) return eligible;
             std::size_t lo=0,hi=used;
             while(lo<hi) {
                 const std::size_t mid=lo+(hi-lo)/2;
                 const double other=std::fabs(best[mid].resistance-target);
-                if(error<other || (error==other && c.count<best[mid].count())) hi=mid;
+                if(error<other || (error==other && count<best[mid].count())) hi=mid;
                 else lo=mid+1;
             }
-            if(lo==N) return;
+            if(lo==N) return CandidateResult::Skip;
             const std::size_t end=used<N ? used : N-1;
             if(lo<end) std::memmove(best+lo+1,best+lo,(end-lo)*sizeof(SortEntry));
-            best[lo]=makeEntry(indices,c);
+            best[lo]=makeEntry(indices,type,count,resistance);
             if(used<N) ++used;
+            return CandidateResult::Accept;
         };
         const ScanResult result=scan(sink,options.rMin,options.rMax,options.maxResistors,
                                      options.allowRepeated,options.minPowerW);
@@ -280,6 +294,8 @@ public:
     }
 
 private:
+    enum class CandidateResult : std::uint8_t { Skip, Accept, NumericError };
+
     struct Equivalent {
         double resistance;
         double rss; // percent
@@ -355,13 +371,142 @@ private:
         const std::size_t index[]={e.index(0),e.index(1),e.index(2),e.index(3)};
         return makeCombo(e.type(),e.count(),index,c);
     }
-    static SortEntry makeEntry(const std::size_t* indices,const Combo& c) {
+    static SortEntry makeEntry(const std::size_t* indices,ComboType type,
+                               std::size_t count,double resistance) {
         std::uint64_t code=0;
-        for(std::size_t i=0;i<c.count;++i)
+        for(std::size_t i=0;i<count;++i)
             code|=std::uint64_t(indices[i])<<(14*i);
-        code|=std::uint64_t(c.type)<<56;
-        code|=std::uint64_t(c.count-1)<<60;
-        return {c.result,code};
+        code|=std::uint64_t(type)<<56;
+        code|=std::uint64_t(count-1)<<60;
+        return {resistance,code};
+    }
+
+    // Nominal-only arithmetic. Same association and parallel formula as the
+    // full evaluator; no divisions for series branches. Check parallel inputs
+    // so a series overflow inside a parallel branch cannot be masked.
+    static double parallelNominal(double a,double b) {
+        if (!std::isfinite(a)||!std::isfinite(b)||a<=0||b<=0) return unknown();
+        const double small=a<b?a:b,large=a<b?b:a;
+        const double r=small/(1+small/large);
+        return r>0?r:unknown();
+    }
+    double nominal(ComboType type,std::size_t count,const std::size_t* index) const {
+        const double a=resistors_[index[0]].value;
+        if (count==1) return a;
+        const double b=resistors_[index[1]].value;
+        const double c=count>=3?resistors_[index[2]].value:0;
+        const double d=count>=4?resistors_[index[3]].value:0;
+        switch(type) {
+            case ComboType::Series: return count==2?a+b:count==3?(a+b)+c:((a+b)+c)+d;
+            case ComboType::Parallel: {
+                const double ab=parallelNominal(a,b);
+                if(count==2) return ab;
+                const double abc=parallelNominal(ab,c);
+                return count==3?abc:parallelNominal(abc,d);
+            }
+            case ComboType::SeriesParallel: return a+parallelNominal(b,c);
+            case ComboType::ParallelSeries: return parallelNominal(a,b+c);
+            case ComboType::SeriesParallelPair: return (a+b)+parallelNominal(c,d);
+            case ComboType::ParallelSeriesPair: return parallelNominal(parallelNominal(a,b),c+d);
+            case ComboType::SeriesParallelPairs: return parallelNominal(a,b)+parallelNominal(c,d);
+            case ComboType::ParallelSeriesPairs: return parallelNominal(a+b,c+d);
+            case ComboType::SeriesParallelTriple: return a+parallelNominal(parallelNominal(b,c),d);
+            case ComboType::ParallelSeriesTriple: return parallelNominal(a,(b+c)+d);
+            case ComboType::SeriesParallelSeries: return a+parallelNominal(b,c+d);
+            case ComboType::ParallelSeriesParallel: return parallelNominal(a,b+parallelNominal(c,d));
+            default: return unknown();
+        }
+    }
+
+    // Rating-only evaluator: needed only for a positive minimum-power filter.
+    // Preserve the full evaluator's power fractions and rounding, without
+    // hypot(), temperature coefficients, copied Combo objects or sqrt().
+    struct PowerEquivalent { double resistance; double power; };
+    static bool validPower(const PowerEquivalent& e) {
+        return std::isfinite(e.resistance)&&e.resistance>0&&
+               (std::isnan(e.power)||(std::isfinite(e.power)&&e.power>=0));
+    }
+    PowerEquivalent powerNode(std::uint32_t& tree,const std::size_t* index) const {
+        const unsigned token=tree&0xFu;
+        tree>>=4;
+        if(token>=1 && token<=4) {
+            const Resistor& r=resistors_[index[token-1]];
+            return {r.value,r.powerW};
+        }
+        if(token!=5 && token!=6) return {unknown(),unknown()};
+        const PowerEquivalent a=powerNode(tree,index);
+        const PowerEquivalent b=powerNode(tree,index);
+        if(!validPower(a)||!validPower(b)) return {unknown(),unknown()};
+        const bool series=token==5;
+        const double scale=a.resistance>b.resistance?a.resistance:b.resistance;
+        const double x=a.resistance/scale,y=b.resistance/scale;
+        const double wa=(series?x:y)/(x+y),wb=(series?y:x)/(x+y);
+        const double small=a.resistance<b.resistance?a.resistance:b.resistance;
+        const double r=series?a.resistance+b.resistance:small/(1+(x<y?x:y));
+        if(!std::isfinite(r)||r<=0) return {unknown(),unknown()};
+        if(std::isnan(a.power)||std::isnan(b.power)) return {r,unknown()};
+        const double pa=scaledLimit(a.power,wa),pb=scaledLimit(b.power,wb);
+        return {r,pa<pb?pa:pb};
+    }
+    CandidateResult checkPower(const std::size_t* indices,ComboType type,
+                               std::size_t count,double minPower) const {
+        if(minPower==0) return CandidateResult::Accept;
+        std::uint32_t tree=topologyCode(type,count);
+        const PowerEquivalent e=powerNode(tree,indices);
+        if(tree!=0 || !validPower(e)) return CandidateResult::NumericError;
+        return std::isfinite(e.power)&&e.power>=minPower
+               ?CandidateResult::Accept:CandidateResult::Skip;
+    }
+
+    // A compact key also determines its original enumeration position.
+    // Reconstruct that order only for exact R ties, so heapsort stays stable
+    // relative to generation without storing an extra ordinal per entry.
+    static void sortSmall(std::size_t* a,std::size_t n) {
+        for(std::size_t i=1;i<n;++i) {
+            const std::size_t value=a[i];
+            std::size_t j=i;
+            while(j>0 && a[j-1]>value) {a[j]=a[j-1];--j;}
+            a[j]=value;
+        }
+    }
+    static bool entryLess(const SortEntry& a,const SortEntry& b) {
+        if(a.resistance!=b.resistance) return a.resistance<b.resistance;
+        const std::size_t an=a.count(),bn=b.count();
+        std::size_t aa[4]={},bb[4]={};
+        for(std::size_t i=0;i<an;++i) aa[i]=a.index(i);
+        for(std::size_t i=0;i<bn;++i) bb[i]=b.index(i);
+        sortSmall(aa,an);sortSmall(bb,bn);
+        const std::size_t common=an<bn?an:bn;
+        for(std::size_t i=0;i<common;++i)
+            if(aa[i]!=bb[i]) return aa[i]<bb[i];
+        if(an!=bn) return an<bn;
+        const ComboType at=a.type(),bt=b.type();
+        const bool aPure=at==ComboType::Single||at==ComboType::Series||at==ComboType::Parallel;
+        const bool bPure=bt==ComboType::Single||bt==ComboType::Series||bt==ComboType::Parallel;
+        if(aPure!=bPure) return aPure;
+        if(!aPure) {
+            for(std::size_t i=0;i<an;++i)
+                if(a.index(i)!=b.index(i)) return a.index(i)<b.index(i);
+        }
+        return static_cast<unsigned>(at)<static_cast<unsigned>(bt);
+    }
+    // Iterative, allocation-free heapsort: O(k log k) worst case and O(1)
+    // extra storage. Exact ties use the original generation order above.
+    static void siftDown(SortEntry* entries,std::size_t root,std::size_t n) {
+        while(root<n/2) {
+            std::size_t child=2*root+1;
+            if(child+1<n && entryLess(entries[child],entries[child+1])) ++child;
+            if(!entryLess(entries[root],entries[child])) return;
+            const SortEntry tmp=entries[root];entries[root]=entries[child];entries[child]=tmp;
+            root=child;
+        }
+    }
+    static void sortEntries(SortEntry* entries,std::size_t n) {
+        for(std::size_t i=n/2;i>0;--i) siftDown(entries,i-1,n);
+        for(std::size_t i=n;i>1;--i) {
+            const SortEntry tmp=entries[0];entries[0]=entries[i-1];entries[i-1]=tmp;
+            siftDown(entries,0,i-1);
+        }
     }
 
     Status validate(double rMin,double rMax,std::size_t maxParts,double minPower) const {
@@ -433,14 +578,19 @@ private:
         auto emit=[&](ComboType type,std::size_t count,std::size_t i,
                       std::size_t j,std::size_t k,std::size_t l)->bool {
             const std::size_t index[]={i,j,k,l};
-            Combo c;
-            if(!makeCombo(type,count,index,c)) {result.status=Status::NumericError;return false;}
-            if(c.result>=rMin && c.result<=rMax &&
-               (minPower==0 || (c.hasPowerRating() && c.maxPowerW>=minPower))) {
-                if(result.count==(std::numeric_limits<std::size_t>::max)()) {
-                    result.status=Status::CountOverflow;return false;
+            const double r=nominal(type,count,index);
+            if(!std::isfinite(r)||r<=0) {result.status=Status::NumericError;return false;}
+            if(r>=rMin && r<=rMax) {
+                const CandidateResult decision=sink(index,type,count,r);
+                if(decision==CandidateResult::NumericError) {
+                    result.status=Status::NumericError;return false;
                 }
-                sink(index,c);++result.count;
+                if(decision==CandidateResult::Accept) {
+                    if(result.count==(std::numeric_limits<std::size_t>::max)()) {
+                        result.status=Status::CountOverflow;return false;
+                    }
+                    ++result.count;
+                }
             }
             return true;
         };

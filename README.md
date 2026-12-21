@@ -1,11 +1,39 @@
-# ResistorCombinations v0.5.0
+# ResistorCombinations v0.6.0
 
 Header-only C++11 library designed for ESP32 / Arduino and desktop C++.
 Enumerates one to four resistors in all two-terminal series/parallel
 topologies. Computes nominal resistance, effective TCR, RSS tolerance,
 power limit and its corresponding voltage/current.
 
-New in v0.5.0:
+## New in v0.6.0
+
+- API, engineering units, public types, double precision, topology generation,
+  stock limits and exact tie rules are retained.
+- First-stage nominal-only computation uses direct, canonical formulas. No
+  Combo copy, RSS hypot, TCR calculation, or voltage/current calculation for
+  rejected candidates.
+- A separate, lazy power-only evaluator is called only when a positive
+  minimum-power filter is relevant. Unknown ratings still fail such a filter.
+- Nearest selection rejects candidates that cannot beat the current worst
+  of the top N before doing the power evaluation or binary insertion.
+- Full electrical properties are evaluated only for emitted candidates.
+- Full sorted listing appends packed sort keys and uses an in-place, iterative
+  heapsort, O(k log k) worst-case time, O(1) extra sorting space. The exact
+  original enumeration tie order is reconstructed from the compact keys.
+- The PerformanceBenchmark sketch times search and counting without serial
+  output in the timed blocks, and compares an isolated float/double arithmetic
+  kernel. The library itself continues to use double.
+- Numeric errors in **nominal** evaluation are still reported throughout
+  enumeration, even outside the requested range. Metadata of discarded
+  candidates is intentionally not evaluated; overflow in their unused
+  derived quantities no longer triggers an error. A numeric error during
+  materialization can occur after earlier callbacks have run.
+
+No new dynamic allocation or extra caller workspace. On the host, a SortEntry
+is still 16 bytes, and the same workspace may be reused. No change to sketches
+is required for normal inputs.
+
+## Changes in v0.5.0
 - Resistor input and public fields use engineering units: ohms, percent,
   ppm/K, watts, and available stock quantity.
 - Each candidate respects the actual available quantity per catalogue entry.
@@ -39,20 +67,11 @@ Examples:
 - **SerialListing**: original 27-type catalogue, filtered and sorted listing.
 - **Closest**: original catalogue, ten closest nominal resistances to 9500 ohm.
 - **PowerSearch**: four 1-ohm / 0.25-W resistors, minimum power 1 W.
+- **PerformanceBenchmark**: 34 inventory types, nearest top 10, range count,
+  and float/double nominal-kernel timings. Prints results after measurement.
 
 The first two examples intentionally preserve the original catalogue with no
 power ratings (shown as nan); do not infer unspecified part ratings.
-
-## PlatformIO installation
-
-Add the library to the Arduino ESP32 environment in your project's
-`platformio.ini`:
-
-```ini
-lib_deps = https://github.com/CastilloDelSol/ResistorCombinations.git
-```
-
-Include `<ResistorCombinations.h>` in your sketch.
 
 ## Quick start: the shunt example
 
@@ -129,12 +148,13 @@ exact calculated tie, then original enumeration order. The power requirement
 is a hard filter, not a ranking criterion. The callback receives a temporary
 const Combo&; do not retain its reference. ScanResult contains Status and count;
 nearest count = emitted results, including fewer than N when eligible
-solutions are scarce. No nearest or sorted callback is emitted if initial scan
-fails. For streaming mode, a numeric error may occur after prior output.
+solutions are scarce. No nearest or sorted callback is emitted if the initial
+enumeration fails. A numeric error during full property evaluation can occur
+after prior output; discarded candidates' derived quantities are not checked.
 
-forEach streams immediately in generation order. forEachSorted inserts
-compact keys into caller-supplied workspace in ascending nominal order,
-then reconstructs each Combo and invokes the callback. If the buffer is too
+forEach streams immediately in generation order. forEachSorted appends
+compact keys into caller-supplied workspace, sorts them in place in ascending
+nominal order, then reconstructs each Combo and invokes the callback. If the buffer is too
 small, no callback runs and BufferTooSmall gives the required capacity.
 A zero capacity/null buffer can be used to count required entries.
 Each catalogue entry has its own quantity. If allowRepeated is true, the
@@ -201,21 +221,20 @@ the enum. Enumeration is specialized to canonical one-through-four-part
 series/parallel shapes, not a fully arbitrary-N generator. No bridges or
 other non-series-parallel circuits are enumerated.
 
-The table gives the five four-part series forms and their parallel duals.
-The `||` operator denotes a parallel connection.
+For n=4 the five root-series forms and their dual root-parallel forms are:
 
 | Type | Formula |
 |---|---|
-| Series | `R1+R2+R3+R4` |
-| Parallel | `R1\|\|R2\|\|R3\|\|R4` |
-| SeriesParallelPair | `R1+R2+(R3\|\|R4)` |
-| ParallelSeriesPair | `R1\|\|R2\|\|(R3+R4)` |
-| SeriesParallelPairs | `(R1\|\|R2)+(R3\|\|R4)` |
-| ParallelSeriesPairs | `(R1+R2)\|\|(R3+R4)` |
-| SeriesParallelTriple | `R1+(R2\|\|R3\|\|R4)` |
-| ParallelSeriesTriple | `R1\|\|(R2+R3+R4)` |
-| SeriesParallelSeries | `R1+(R2\|\|(R3+R4))` |
-| ParallelSeriesParallel | `R1\|\|(R2+(R3\|\|R4))` |
+| Series | R1+R2+R3+R4 |
+| Parallel | R1||R2||R3||R4 |
+| SeriesParallelPair | R1+R2+(R3||R4) |
+| ParallelSeriesPair | R1||R2||(R3+R4) |
+| SeriesParallelPairs | (R1||R2)+(R3||R4) |
+| ParallelSeriesPairs | (R1+R2)||(R3+R4) |
+| SeriesParallelTriple | R1+(R2||R3||R4) |
+| ParallelSeriesTriple | R1||(R2+R3+R4) |
+| SeriesParallelSeries | R1+(R2||(R3+R4)) |
+| ParallelSeriesParallel | R1||(R2+(R3||R4)) |
 
 formulaToString(type,count) gives the symbolic expression referring to the
 four Resistor fields; typeToString returns the topology name.
@@ -238,34 +257,33 @@ keeps the keys compact after adding a fourth index. Public SortEntry index,
 type and count are accessor methods rather than the old fields.
 Streaming does not impose this compact-key limit.
 
-Nearest selection uses binary insertion into an array of N compact keys,
-discarding the worst whenever full. It searches all eligible topologies,
-so the CPU time grows significantly for four parts; it does not allocate
-over a million result objects. A full sorted enumeration of a large range
-needs 16 bytes per matching result and O(k^2) worst-case movements; do not try
-to store 1.26 million results in a typical ESP32. Prefer nearest or direct
-unsorted streaming for a wide search. No actual ESP32 runtime benchmark yet.
+Nearest selection uses binary insertion into an array of N compact keys
+after checking the current worst rank. It still enumerates every eligible
+topology; no heuristic truncation or nominal quantization is performed.
+Range or rank rejection precedes full electrical evaluation. Sorted listing
+uses O(k log k) worst-case in-place sorting, with 16 bytes per matching result.
+For the 34-type benchmark catalogue, 2,743,224 candidates are considered
+and 150,353 are in [7400,12000] ohms; sorting the entire range needs
+2,405,648 bytes of caller workspace (about 2.29 MiB). Use nearest mode or
+unsorted streaming if that memory is unavailable. Count-only scanning requires
+no workspace. Unfiltered streaming still evaluates all output metadata and
+may do extra nominal work compared with v0.5.0; serial output can dominate.
+
+Host sample benchmark (x86-64, GCC -O2; no console output during timed
+searches; both versions run with the same inventory and benchmark program):
+
+| Operation | v0.5.0 | v0.6.0 |
+|---|---:|---:|
+| Closest 10 to 9500 ohms | 0.267 s | 0.039 s |
+| Count [7400,12000] ohms | 0.249 s | 0.021 s |
+| Sorted [7400,12000] ohms, no serial | 1.047 s | 0.057 s |
+| Count all 1–4-part candidates | 0.265 s | 0.027 s |
+
+These are single host timings, not guaranteed rates or ESP32 results. Timings
+are hardware/compiler dependent. The example benchmark permits measurement
+on real ESP32 hardware; do not run long scans in a time-critical control task.
 
 ## Build and verification
-
-With an Arduino Nano ESP32 (ESP32-S3) connected over USB, build and upload
-the smoke tests from the repository root:
-
-```sh
-pio test -e arduino_nano_esp32 --upload-port COM10 --without-testing
-```
-
-After the USB serial port reappears, read the results from the board:
-
-```sh
-pio test -e arduino_nano_esp32 --test-port COM10 --without-building --without-uploading
-```
-
-Use the port assigned to your board if it differs. Expect four passing tests
-covering topology counts, inventory and sorting, nearest search with a power
-filter, and invalid options.
-
-Run the desktop tests with a C++11 compiler:
 
 ```sh
 g++ -std=c++11 -fno-exceptions -fno-rtti -O2 -Wall -Wextra -Wpedantic \
@@ -277,13 +295,14 @@ g++ -std=c++11 -fno-exceptions -fno-rtti -O2 -Wall -Wextra -Wpedantic \
 g++ -std=c++11 -fno-exceptions -fno-rtti -O2 -Wall -Wextra -Wpedantic \
     -Isrc tests/test_inventory.cpp -o resistor_inventory_tests
 ./resistor_inventory_tests
+g++ -std=c++11 -fno-exceptions -fno-rtti -O2 -Wall -Wextra -Wpedantic \
+    -Isrc tests/test_lazy.cpp -o resistor_lazy_tests
+./resistor_lazy_tests
+g++ -std=c++11 -fno-exceptions -fno-rtti -O2 -Isrc tests/benchmark.cpp -o resistor_benchmark
+./resistor_benchmark
 g++ -std=c++11 -fno-exceptions -fno-rtti -O2 -Isrc tests/power_demo.cpp -o power_demo
 ./power_demo
 ```
-
-With 32-bit MinGW GCC 6 on an SSE2-capable host, add `-msse2 -mfpmath=sse`
-when building the tests. The default x87 arithmetic can affect exact
-floating-point ties in the power suite's sort-order check.
 
 Other desktop examples: tests/main.cpp, tests/closest.cpp (printf).
 Original tests pass with maximum 4 now valid; new tests independently verify
@@ -293,3 +312,14 @@ counts, both balanced shunt configurations and packed indices. Additional
 inventory tests cover stock zero, finite 1–5, explicit/default unlimited,
 strict no-reuse mode, engineering units and full-reference stock-filtered
 streaming, sorted and nearest results.
+Additional lazy-evaluation tests cover identical-value inventory identities,
+exact tie ordering, zero and unknown ratings, positive power filters, nearest
+N=1 and N=10, range-only counting and insufficient workspaces, and nominal
+overflow. The optional tests/compare_v05.cpp can compare against the original
+v0.5.0 header, provided via RESISTOR_V05_HEADER as described at the top
+of that file. It verified all 150,353 sorted outputs from the 34-type
+catalogue and 12 closest searches at four targets and three power limits,
+including exact packed key order, all public fields and NaN ratings.
+The new Arduino benchmark also compiled and ran on the host with a minimal
+Arduino API stub. Actual ESP32 cross-compilation and hardware timings remain
+unverified.
