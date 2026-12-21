@@ -1,0 +1,15 @@
+{
+  "name": "ResistorCombinations",
+  "version": "0.5.0",
+  "description": "Header-only enumeration and search of series/parallel resistor networks with inventory and power limits.",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/CastilloDelSol/ResistorCombinations.git"
+  },
+  "frameworks": ["arduino"],
+  "platforms": ["espressif32"],
+  "headers": ["ResistorCombinations.h"],
+  "export": {
+    "include": ["src", "examples", "README.md", "library.properties"]
+  }
+}

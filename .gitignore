@@ -1,0 +1,7 @@
+.pio/
+.vscode/
+*.exe
+/resistor_tests
+/resistor_power_tests
+/resistor_inventory_tests
+/power_demo
