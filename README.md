@@ -1,9 +1,17 @@
-# ResistorCombinations v0.6.0
+# ResistorNetworks v0.8.0
 
 Header-only C++11 library designed for ESP32 / Arduino and desktop C++.
 Enumerates one to four resistors in all two-terminal series/parallel
 topologies. Computes nominal resistance, effective TCR, RSS tolerance,
-power limit and its corresponding voltage/current.
+power limit and its corresponding voltage/current. Also synthesizes E-series
+voltage dividers under the specified DC limits and tolerances.
+
+## New in v0.8.0
+
+Include `<ResistorNetworks.h>` and use `resistor::ResistorNetworks` to search
+resistor combinations. The header also exposes the voltage divider API and
+the E6–E192 preferred numbers. See [VoltageDivider.md](VoltageDivider.md)
+for the divider examples, search and accuracy assumptions.
 
 ## New in v0.6.0
 
@@ -59,7 +67,7 @@ Introduced in v0.4.0:
 ## Arduino installation
 
 Install the ZIP via Sketch > Include Library > Add .ZIP Library and open one
-of the ResistorCombinations examples. Select your ESP32 board and set the
+of the ResistorNetworks examples. Select your ESP32 board and set the
 serial monitor to 115200 baud. Native USB serial needs the board's applicable
 USB configuration.
 
@@ -69,18 +77,33 @@ Examples:
 - **PowerSearch**: four 1-ohm / 0.25-W resistors, minimum power 1 W.
 - **PerformanceBenchmark**: 34 inventory types, nearest top 10, range count,
   and float/double nominal-kernel timings. Prints results after measurement.
+- **SerialClosest** uses the Greenfield inventory. Send `R13000 N4` to find
+  the ten nearest combinations to 13 kΩ using up to four resistors.
+- **SerialDivider** finds E96 voltage dividers from input and ADC ranges sent
+  over serial. Start with `S 0 24 0 3.25` or see the
+  [other serial commands](VoltageDivider.md#serialdivider).
+
+For `SerialClosest` and `SerialDivider`, enable a line ending in the monitor.
 
 The first two examples intentionally preserve the original catalogue with no
 power ratings (shown as nan); do not infer unspecified part ratings.
 
+## PlatformIO installation
+
+Add the GitHub tag to `lib_deps` in your project's `platformio.ini`.
+
+```ini
+lib_deps = https://github.com/CastilloDelSol/ResistorNetworks.git#v0.8.0
+```
+
 ## Quick start: the shunt example
 
 ```cpp
-#include <ResistorCombinations.h>
+#include <ResistorNetworks.h>
 using namespace resistor;
 
 static const Resistor parts[] = {{1.0, 0.1, 15, 0.25, 4}};
-static const ResistorCombinations generator(parts);
+static const ResistorNetworks generator(parts);
 
 void setup() {
     Serial.begin(115200);
@@ -115,8 +138,8 @@ reference. Keep it alive and unchanged through the scan and all callbacks.
 There is no heap allocation, std::vector, iostream or exception in the core.
 
 ```cpp
-ResistorCombinations generator(parts);
-ResistorCombinations other(pointer, count);
+ResistorNetworks generator(parts);
+ResistorNetworks other(pointer, count);
 
 generator.forEach(printCombo, rMin, rMax, maxResistors, allowRepeated, minPowerW);
 generator.forEachSorted(workspace, printCombo, rMin, rMax, maxResistors,

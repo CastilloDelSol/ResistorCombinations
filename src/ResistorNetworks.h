@@ -1,5 +1,7 @@
-#ifndef RESISTOR_COMBINATIONS_H
-#define RESISTOR_COMBINATIONS_H
+#ifndef RESISTOR_NETWORKS_H
+#define RESISTOR_NETWORKS_H
+
+#include "VoltageDivider.h"
 
 #include <cmath>
 #include <cstddef>
@@ -159,12 +161,12 @@ struct ScanResult {
     explicit operator bool() const { return status == Status::Ok; }
 };
 
-class ResistorCombinations {
+class ResistorNetworks {
 public:
-    ResistorCombinations(const Resistor* resistors, std::size_t count)
+    ResistorNetworks(const Resistor* resistors, std::size_t count)
         : resistors_(resistors), count_(count) {}
     template<std::size_t N>
-    explicit ResistorCombinations(const Resistor (&resistors)[N])
+    explicit ResistorNetworks(const Resistor (&resistors)[N])
         : resistors_(resistors), count_(N) {}
 
     // No full result buffer for streaming mode.

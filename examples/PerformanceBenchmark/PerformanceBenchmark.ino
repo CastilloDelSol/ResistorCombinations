@@ -1,16 +1,16 @@
 #include <Arduino.h>
-#include <ResistorCombinations.h>
+#include <ResistorNetworks.h>
 #include "Catalogue.h"
 #include "NominalBenchmark.h"
 
 using namespace resistor;
-static const ResistorCombinations generator(benchmarkParts);
+static const ResistorNetworks generator(benchmarkParts);
 static Combo closest[10];
 
 void setup() {
     Serial.begin(115200);
     delay(1500);
-    Serial.println("ResistorCombinations v0.6.0 benchmark");
+    Serial.println("ResistorNetworks v0.6.0 benchmark");
     SearchOptions opt;
     opt.targetResistance=9500;
     opt.maxResistors=4;

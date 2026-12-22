@@ -1,4 +1,4 @@
-#include <ResistorCombinations.h>
+#include <ResistorNetworks.h>
 #include <algorithm>
 #include <cassert>
 #include <cmath>
@@ -64,7 +64,7 @@ static void verify(const Combo& c) {
     assert(near(c.maxVoltageV,std::sqrt(pmax*base)));
 }
 
-static std::vector<Combo> collect(const ResistorCombinations& g,bool repeat,double p=0) {
+static std::vector<Combo> collect(const ResistorNetworks& g,bool repeat,double p=0) {
     std::vector<Combo> out;
     const auto r=g.forEach([&](const Combo& c){out.push_back(c);},0,1e9,4,repeat,p);
     assert(r && r.count==out.size());
@@ -81,7 +81,7 @@ static bool same(const Combo& a,const Combo& b) {
 int main() {
     const Resistor a[]={{100,.1,15,.25},{220,.2,-25,.5},
                        {470,.4,50,.125},{51,.3,1,.75}};
-    const ResistorCombinations g(a);
+    const ResistorNetworks g(a);
     auto distinct=collect(g,false);
     assert(distinct.size()==100);
     auto repeated=collect(g,true);
@@ -103,7 +103,7 @@ int main() {
 
     // Check full sorted stream and both bounds.
     std::stable_sort(repeated.begin(),repeated.end());
-    std::vector<ResistorCombinations::SortEntry> buffer(repeated.size());
+    std::vector<ResistorNetworks::SortEntry> buffer(repeated.size());
     std::size_t i=0;
     auto sr=g.forEachSorted(buffer.data(),buffer.size(),[&](const Combo& c) {
         assert(i<repeated.size()&&same(c,repeated[i++]));},0,1e9,4,true);
@@ -125,7 +125,7 @@ int main() {
     assert(cr&&i==std::min(std::size_t(10),eligible.size()));
 
     const Resistor one[]={{1,.1,15,.25}};
-    const ResistorCombinations sh(one);
+    const ResistorNetworks sh(one);
     assert(collect(sh,true).size()==17);
     o.targetResistance=1;o.minPowerW=1;o.maxResistors=4;
     i=0;
@@ -143,7 +143,7 @@ int main() {
 
     // Unknown ratings are propagated, not taken as zero or infinity.
     const Resistor unknownParts[]={{1},{3,0,0,.25}};
-    const ResistorCombinations u(unknownParts);
+    const ResistorNetworks u(unknownParts);
     std::size_t unknownCount=0;
     assert(u.forEach([&](const Combo& c){
         if(!c.hasPowerRating()) {
@@ -157,27 +157,27 @@ int main() {
 
     // Unequal part limits: the largest power fraction is the bottleneck.
     const Resistor two[]={{1,0,0,.25},{3,0,0,.25}};
-    const ResistorCombinations pair(two);
+    const ResistorNetworks pair(two);
     assert(pair.forEach([](const Combo& c){
         if(c.count==2) assert(near(c.maxPowerW,1.0/3));
     },0,100,2,false).count==4);
     const Resistor zero[]={{1,0,0,0}};
-    assert(ResistorCombinations(zero).forEach([](const Combo& c){assert(c.hasPowerRating()&&c.maxPowerW==0);},0,100,4,true).count==17);
+    assert(ResistorNetworks(zero).forEach([](const Combo& c){assert(c.hasPowerRating()&&c.maxPowerW==0);},0,100,4,true).count==17);
     const Resistor bad[]={{1,0,0,-1}};
-    assert(ResistorCombinations(bad).forEach([](const Combo&){assert(false);}).status==Status::InvalidCatalogue);
+    assert(ResistorNetworks(bad).forEach([](const Combo&){assert(false);}).status==Status::InvalidCatalogue);
     o.minPowerW=-1;
     assert(g.findClosest(o,[](const Combo&){}).status==Status::InvalidOptions);
 
     Resistor many[27];
     for(std::size_t j=0;j<27;++j)many[j]=Resistor(j+1,.1,15,.25);
     std::size_t counts[5]={};
-    const auto all=ResistorCombinations(many).forEach([&](const Combo& c){++counts[c.count];},0,1e9,4,true);
+    const auto all=ResistorNetworks(many).forEach([&](const Combo& c){++counts[c.count];},0,1e9,4,true);
     assert(all&&all.count==1260783&&counts[4]==1232280);
     // Four 14-bit indices round trip, including the largest supported index.
     std::vector<Resistor> large(16384,Resistor(1));
     large.back()=Resistor(1000);
-    ResistorCombinations largeGenerator(large.data(),large.size());
+    ResistorNetworks largeGenerator(large.data(),large.size());
     assert(largeGenerator.findClosest<1>(1000,[](const Combo& c){assert(c.r1.value==1000);},1).count==1);
     std::printf("Four-part power, sorting and count tests passed. Sort entry: %zu bytes.\n",
-                sizeof(ResistorCombinations::SortEntry));
+                sizeof(ResistorNetworks::SortEntry));
 }

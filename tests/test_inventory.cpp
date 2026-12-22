@@ -1,4 +1,4 @@
-#include <ResistorCombinations.h>
+#include <ResistorNetworks.h>
 #include <algorithm>
 #include <cassert>
 #include <cmath>
@@ -34,7 +34,7 @@ static bool fitsStock(const Combo& c,const Resistor* catalogue,
 
 int main() {
     const Resistor allUnits[]={ {1.0,0.1,15.0,0.25,4} };
-    const ResistorCombinations shunt(allUnits);
+    const ResistorNetworks shunt(allUnits);
     SearchOptions o;o.targetResistance=1;o.minPowerW=1;o.maxResistors=4;
     std::size_t rank=0;
     auto r=shunt.findClosest(o,[&](const Combo& c){
@@ -48,7 +48,7 @@ int main() {
     const std::size_t expected[]={0,1,3,7,17,17};
     for(std::size_t q=0;q<6;++q) {
         const Resistor parts[]={{1,.1,15,.25,q}};
-        const ResistorCombinations g(parts);
+        const ResistorNetworks g(parts);
         r=g.forEach([&](const Combo& c){assert(c.count<=q);},0,100,4,true);
         assert(r&&r.count==expected[q]);
         r=g.forEach([&](const Combo& c){assert(c.count==1);},0,100,4,false);
@@ -62,8 +62,8 @@ int main() {
     const Resistor unlimited[]={{1,.1,15,.25,Resistor::Unlimited}};
     const Resistor defaultStock[]={{1,.1,15,.25}};
     assert(defaultStock[0].quantity==Resistor::Unlimited);
-    assert(ResistorCombinations(unlimited).forEach([](const Combo&){},0,100,4,true).count==17);
-    assert(ResistorCombinations(defaultStock).forEach([](const Combo&){},0,100,4,true).count==17);
+    assert(ResistorNetworks(unlimited).forEach([](const Combo&){},0,100,4,true).count==17);
+    assert(ResistorNetworks(defaultStock).forEach([](const Combo&){},0,100,4,true).count==17);
 
     // Verify all four-part mixed-topology outputs against an independent
     // filter applied to unlimited enumeration; compare full sorted and
@@ -76,7 +76,7 @@ int main() {
         unlimitedCatalogue[i]=stock[i];
         unlimitedCatalogue[i].quantity=Resistor::Unlimited;
     }
-    const ResistorCombinations inventory(stock),reference(unlimitedCatalogue);
+    const ResistorNetworks inventory(stock),reference(unlimitedCatalogue);
     for(bool repeat: {false,true}) {
         std::vector<Combo> expected;
         reference.forEach([&](const Combo& c){
@@ -92,7 +92,7 @@ int main() {
         // With allowRepeated=false the reference enumeration was a
         // filtered repeated scan, which has identical eligible order.
         std::stable_sort(expected.begin(),expected.end());
-        std::vector<ResistorCombinations::SortEntry> buffer(expected.size());
+        std::vector<ResistorNetworks::SortEntry> buffer(expected.size());
         i=0;
         r=inventory.forEachSorted(buffer.data(),buffer.size(),[&](const Combo& c){
             assert(i<expected.size()&&same(c,expected[i++]));
@@ -120,9 +120,9 @@ int main() {
 
     // Input validation now uses the public physical units.
     const Resistor bad[]={{1,100,15,.25,1}};
-    assert(ResistorCombinations(bad).forEach([](const Combo&){assert(false);}).status==Status::InvalidCatalogue);
+    assert(ResistorNetworks(bad).forEach([](const Combo&){assert(false);}).status==Status::InvalidCatalogue);
     const Resistor singles[]={{10,.1,-15,.25,1}};
-    assert(ResistorCombinations(singles).forEach([](const Combo& c){
+    assert(ResistorNetworks(singles).forEach([](const Combo& c){
         assert(c.tolPercent==.1&&c.tempcoPPM==-15);
     }).count==1);
 

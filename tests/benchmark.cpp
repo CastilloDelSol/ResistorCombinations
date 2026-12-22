@@ -1,4 +1,4 @@
-#include <ResistorCombinations.h>
+#include <ResistorNetworks.h>
 #include "../examples/PerformanceBenchmark/Catalogue.h"
 #include "../examples/PerformanceBenchmark/NominalBenchmark.h"
 #include <cassert>
@@ -13,7 +13,7 @@ static double seconds(Clock::time_point t) {
 }
 
 int main() {
-    const ResistorCombinations g(benchmarkParts);
+    const ResistorNetworks g(benchmarkParts);
     SearchOptions o;o.targetResistance=9500;o.maxResistors=4;
     volatile double checksum=0;
     auto t=Clock::now();
@@ -28,7 +28,7 @@ int main() {
     assert(r.status==Status::BufferTooSmall&&r.count==150353);
     std::printf("Range count: %zu in %.6f s\n",r.count,countTime);
 
-    std::vector<ResistorCombinations::SortEntry> workspace(r.count);
+    std::vector<ResistorNetworks::SortEntry> workspace(r.count);
     double previous=0;
     t=Clock::now();
     r=g.forEachSorted(workspace.data(),workspace.size(),[&](const Combo&c){

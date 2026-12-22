@@ -1,5 +1,5 @@
 #include <Arduino.h>
-#include <ResistorCombinations.h>
+#include <ResistorNetworks.h>
 #include <unity.h>
 
 using namespace resistor;
@@ -8,7 +8,7 @@ namespace {
 
 void checkEnumeration() {
     const Resistor parts[] = {{10}, {20}, {30}, {40}};
-    const ResistorCombinations generator(parts);
+    const ResistorNetworks generator(parts);
     unsigned counts[5] = {};
 
     const ScanResult result = generator.forEach([&](const Combo& combo) {
@@ -26,7 +26,7 @@ void checkEnumeration() {
 
 void checkInventoryAndSorting() {
     const Resistor parts[] = {{10, 0, 0, 0.25, 2}, {100, 0, 0, 0.25, 0}};
-    const ResistorCombinations generator(parts);
+    const ResistorNetworks generator(parts);
     unsigned emitted = 0;
     const ScanResult sizing = generator.forEachSorted(nullptr, 0, [&](const Combo&) {
         ++emitted;
@@ -37,7 +37,7 @@ void checkInventoryAndSorting() {
     TEST_ASSERT_EQUAL_UINT(0, emitted);
 
     const double expected[] = {5, 10, 20};
-    ResistorCombinations::SortEntry workspace[3];
+    ResistorNetworks::SortEntry workspace[3];
     const ScanResult result = generator.forEachSorted(workspace, [&](const Combo& combo) {
         TEST_ASSERT_TRUE(emitted < 3);
         TEST_ASSERT_DOUBLE_WITHIN(1e-10, expected[emitted], combo.result);
@@ -51,7 +51,7 @@ void checkInventoryAndSorting() {
 
 void checkNearestWithPowerFilter() {
     const Resistor parts[] = {{1, 0.1, 15, 0.25, 4}, {1}};
-    const ResistorCombinations generator(parts);
+    const ResistorNetworks generator(parts);
     SearchOptions options;
     options.targetResistance = 1;
     options.minPowerW = 1;
@@ -81,7 +81,7 @@ void checkNearestWithPowerFilter() {
 
 void checkInvalidOptions() {
     const Resistor parts[] = {{1}};
-    const ResistorCombinations generator(parts);
+    const ResistorNetworks generator(parts);
     const ScanResult result = generator.findClosest(0, [](const Combo&) {
         TEST_FAIL_MESSAGE("Invalid search emitted a combination");
     });

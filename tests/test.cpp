@@ -1,4 +1,4 @@
-#include <ResistorCombinations.h>
+#include <ResistorNetworks.h>
 #include <vector>
 #include <algorithm>
 #include <cassert>
@@ -64,7 +64,7 @@ static bool same(const Combo& a, const Combo& b) {
            a.tolPercent == b.tolPercent && a.tempcoPPM == b.tempcoPPM;
 }
 
-static std::vector<Combo> collect(const ResistorCombinations& g,
+static std::vector<Combo> collect(const ResistorNetworks& g,
                                  double min = 0, double max = 1e9,
                                  std::size_t n = 3, bool repeat = true) {
     std::vector<Combo> out;
@@ -74,11 +74,11 @@ static std::vector<Combo> collect(const ResistorCombinations& g,
     return out;
 }
 
-static void checkSort(const ResistorCombinations& g, bool repeat,
+static void checkSort(const ResistorNetworks& g, bool repeat,
                       double lo = 0, double hi = 1e9) {
     auto reference = collect(g,lo,hi,3,repeat);
     std::stable_sort(reference.begin(),reference.end());
-    std::vector<ResistorCombinations::SortEntry> buffer(reference.size());
+    std::vector<ResistorNetworks::SortEntry> buffer(reference.size());
     std::size_t i = 0;
     const auto status = g.forEachSorted(buffer.data(), buffer.size(),
         [&](const Combo& c) {
@@ -87,8 +87,8 @@ static void checkSort(const ResistorCombinations& g, bool repeat,
         },lo,hi,3,repeat);
     assert(status && status.count == i && i == reference.size());
     assert(std::is_sorted(buffer.begin(),buffer.end(),
-        [](const ResistorCombinations::SortEntry& a,
-           const ResistorCombinations::SortEntry& b) {
+        [](const ResistorNetworks::SortEntry& a,
+           const ResistorNetworks::SortEntry& b) {
             return a.resistance < b.resistance;
         }));
     if (reference.size()) {
@@ -101,7 +101,7 @@ static void checkSort(const ResistorCombinations& g, bool repeat,
 }
 
 template<std::size_t N>
-static void checkClosest(const ResistorCombinations& g, double target,
+static void checkClosest(const ResistorNetworks& g, double target,
                          std::size_t maxParts = 3, bool repeat = true) {
     auto reference = collect(g, 0,
         std::numeric_limits<double>::infinity(), maxParts, repeat);
@@ -125,7 +125,7 @@ int main() {
     // Deliberately unsorted catalogue. Signed TCRs and unequal tolerances.
     const Resistor parts[] = {{470,.4,50},{100,.1,15},
                              {220,.2,-25}};
-    const ResistorCombinations g(parts);
+    const ResistorNetworks g(parts);
     auto distinct = collect(g,0,10000,3,false);
     auto repeated = collect(g);
     assert(distinct.size() == 17 && repeated.size() == 71);
@@ -147,7 +147,7 @@ int main() {
     assert(collect(g,100,100,1,false).size() == 1);
 
     const Resistor equalParts[] = {{100,.1,15}};
-    const ResistorCombinations single(equalParts);
+    const ResistorNetworks single(equalParts);
     const auto equal = collect(single);
     assert(equal.size() == 7); verify(equal); checkSort(single,true);
     for (const auto& c : equal) {
@@ -157,11 +157,11 @@ int main() {
     }
     assert(collect(single,0,10000,3,false).size() == 1);
 
-    const ResistorCombinations empty(nullptr,0);
+    const ResistorNetworks empty(nullptr,0);
     assert(collect(empty).empty()); checkSort(empty,true);
     checkClosest<10>(empty, 100.0);
     const Resistor ties[] = {{50}, {100}, {200}};
-    const ResistorCombinations t(ties);
+    const ResistorNetworks t(ties);
     checkClosest<10>(t,100.0);
     std::size_t tiesCount = 0;
     assert(t.findClosest(100, [&](const Combo& c) {
@@ -175,18 +175,18 @@ int main() {
     assert(g.findClosest(std::numeric_limits<double>::infinity(),noOp).status == Status::InvalidOptions);
     assert(g.findClosest(100,noOp,5).status == Status::InvalidOptions);
     const Resistor badParts[] = {{0,.1,15}};
-    const ResistorCombinations invalid(badParts);
+    const ResistorNetworks invalid(badParts);
     assert(invalid.forEach(noOp).status == Status::InvalidCatalogue);
-    const ResistorCombinations nullCatalogue(nullptr,1);
+    const ResistorNetworks nullCatalogue(nullptr,1);
     assert(nullCatalogue.forEach(noOp).status == Status::InvalidCatalogue);
     assert(g.forEachSorted(nullptr,0,noOp).status == Status::BufferTooSmall);
     assert(g.forEachSorted(nullptr,1,noOp).status == Status::InvalidOptions);
     const Resistor big[] = {{1e308,.1,15}};
-    assert(ResistorCombinations(big).forEach(noOp).status == Status::NumericError);
+    assert(ResistorNetworks(big).forEach(noOp).status == Status::NumericError);
 
     Resistor many[27];
     for (int i=0;i<27;++i) many[i] = {double(i+1),.1,15};
-    const ResistorCombinations m(many);
+    const ResistorNetworks m(many);
     const auto all = collect(m);
     assert(all.size() == 28503); verify(all);
     assert(collect(m,0,10000,3,false).size() == 24129);
@@ -200,7 +200,7 @@ int main() {
         {5110}, {7500}, {10000}, {10200}, {12100}, {14000}, {24900},
         {100000}, {150000}, {511000}
     };
-    const ResistorCombinations actual(catalogue);
+    const ResistorNetworks actual(catalogue);
     const auto range = collect(actual,7400,12000);
     assert(range.size() == 2274);
     std::size_t counts[4] = {};
@@ -218,5 +218,5 @@ int main() {
     });
     assert(targetResult && targetResult.count == 10 && rank == 10);
     std::cout << "All tests passed. SortEntry size: "
-              << sizeof(ResistorCombinations::SortEntry) << " bytes.\n";
+              << sizeof(ResistorNetworks::SortEntry) << " bytes.\n";
 }

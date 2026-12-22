@@ -1,14 +1,14 @@
 #include <Arduino.h>
-#include <ResistorCombinations.h>
+#include <ResistorNetworks.h>
 #include "Catalogue.h"
 
 using namespace resistor;
 
-static const ResistorCombinations generator(resistors);
+static const ResistorNetworks generator(resistors);
 
 // Compact keys only, no full Combo array. 2300 * 16 = 36,800 bytes
 // on architectures where sizeof(SortEntry) == 16.
-static ResistorCombinations::SortEntry workspace[2300];
+static ResistorNetworks::SortEntry workspace[2300];
 
 static void printCombo(const Combo& c) {
     Serial.printf("%-24s %-2u %12.3f %12.3f %12.3f %12.3f %15.3f %10.5f %10.3f %10.4f\n",

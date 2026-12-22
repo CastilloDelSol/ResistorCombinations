@@ -1,10 +1,10 @@
 #include <cstdio>
-#include <ResistorCombinations.h>
+#include <ResistorNetworks.h>
 using namespace resistor;
 
 int main() {
     const Resistor parts[]={{1.0,0.1,15,0.25,4}};
-    const ResistorCombinations generator(parts);
+    const ResistorNetworks generator(parts);
     SearchOptions options;
     options.targetResistance=1.0;
     options.minPowerW=1.0;

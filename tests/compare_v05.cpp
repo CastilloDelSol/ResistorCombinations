@@ -6,8 +6,7 @@
 #define resistor old_resistor
 #include RESISTOR_V05_HEADER
 #undef resistor
-#undef RESISTOR_COMBINATIONS_H
-#include <ResistorCombinations.h>
+#include <ResistorNetworks.h>
 #include "../examples/PerformanceBenchmark/Catalogue.h"
 #include <vector>
 #include <cassert>
@@ -29,9 +28,9 @@ int main(){
  old_resistor::Resistor oldParts[n];
  for(size_t i=0;i<n;++i){const auto& p=benchmarkParts[i];oldParts[i]={p.value,p.tolPercent,p.tempcoPPM,p.powerW,p.quantity};}
  const old_resistor::ResistorCombinations old(oldParts);
- const resistor::ResistorCombinations now(benchmarkParts);
+ const resistor::ResistorNetworks now(benchmarkParts);
  std::vector<old_resistor::ResistorCombinations::SortEntry> ob(150353);
- std::vector<resistor::ResistorCombinations::SortEntry> nb(ob.size());
+ std::vector<resistor::ResistorNetworks::SortEntry> nb(ob.size());
  std::vector<old_resistor::Combo> expected;
  const auto a=old.forEachSorted(ob.data(),ob.size(),[&](const old_resistor::Combo& c){expected.push_back(c);},7400,12000,4);
  size_t ix=0;
@@ -47,5 +46,5 @@ int main(){
   auto r2=now.findClosest(no,[&](const resistor::Combo& c){assert(ix<expected.size()&&same(c,expected[ix++]));});
   assert(r1&&r2&&r1.count==r2.count&&ix==expected.size());
  }
- printf("Exact v0.5.0 vs v0.6.0 comparison: %zu sorted results, all public fields and packed order identical; 12 top-N searches matched.\n",exactSortedCount);
+ printf("Exact v0.5.0 vs ResistorNetworks comparison: %zu sorted results, all public fields and packed order identical; 12 top-N searches matched.\n",exactSortedCount);
 }

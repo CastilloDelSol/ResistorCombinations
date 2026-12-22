@@ -1,13 +1,13 @@
 #include <cstdio>
-#include <ResistorCombinations.h>
+#include <ResistorNetworks.h>
 #include "../examples/SerialListing/Catalogue.h"
 
 using namespace resistor;
 
-static ResistorCombinations::SortEntry workspace[2300];
+static ResistorNetworks::SortEntry workspace[2300];
 
 int main() {
-    const ResistorCombinations generator(resistors);
+    const ResistorNetworks generator(resistors);
     std::printf("%-24s %-2s %12s %12s %12s %12s %15s %10s %10s %10s\n",
                 "Type", "N", "R1(ohm)", "R2(ohm)", "R3(ohm)", "R4(ohm)",
                 "Result(ohm)", "Tol(%)", "TC(ppm/C)", "Pmax(W)");

@@ -1,4 +1,4 @@
-#include <ResistorCombinations.h>
+#include <ResistorNetworks.h>
 #include <algorithm>
 #include <cassert>
 #include <cmath>
@@ -24,7 +24,7 @@ int main(){
     // power threshold, distinct stock identities, and unknown ratings.
     const Resistor p[]={{1,.1,10,.25,4},{1,.2,-20,.5,3},{2,.1,15,.25,2},
                         {2,.2,25,.75,1},{4,.1,15,0,2},{8,.1,15}};
-    const ResistorCombinations g(p);
+    const ResistorNetworks g(p);
     for(bool repeat:{false,true}) for(double power:{0.0,.125,.25,.5,1.0}) {
         std::vector<Combo> all,ranked;
         const auto sr=g.forEach([&](const Combo& c){
@@ -38,7 +38,7 @@ int main(){
         assert(count.status==(all.empty()?Status::Ok:Status::BufferTooSmall));
         ranked=all;
         std::stable_sort(ranked.begin(),ranked.end());
-        std::vector<ResistorCombinations::SortEntry> workspace(ranked.size());
+        std::vector<ResistorNetworks::SortEntry> workspace(ranked.size());
         std::size_t n=0;
         const auto r=g.forEachSorted(workspace.data(),workspace.size(),[&](const Combo& c){
             assert(n<ranked.size()&&same(c,ranked[n++]));},.5,9,4,repeat,power);
@@ -65,7 +65,7 @@ int main(){
     }
     // A series overflow should still fail even if it is outside the range.
     const Resistor huge[]={{std::numeric_limits<double>::max(),0,0,.25,2}};
-    const ResistorCombinations bad(huge);
+    const ResistorNetworks bad(huge);
     const auto nr=bad.findClosest(1,[](const Combo&){assert(false);},2);
     assert(nr.status==Status::NumericError);
     const auto count=bad.forEachSorted(nullptr,0,[](const Combo&){assert(false);},0,1,2);

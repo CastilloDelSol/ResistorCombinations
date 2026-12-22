@@ -1,9 +1,9 @@
 #include <Arduino.h>
-#include <ResistorCombinations.h>
+#include <ResistorNetworks.h>
 #include "Catalogue.h"
 
 using namespace resistor;
-static const ResistorCombinations generator(resistors);
+static const ResistorNetworks generator(resistors);
 static const double target = 9500.0;
 
 static void printClosest(const Combo& c) {

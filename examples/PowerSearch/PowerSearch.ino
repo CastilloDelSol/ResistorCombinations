@@ -1,11 +1,11 @@
 #include <Arduino.h>
-#include <ResistorCombinations.h>
+#include <ResistorNetworks.h>
 
 using namespace resistor;
 
 // One catalogue type, exactly four physical resistors available.
 static const Resistor parts[]={{1.0,0.1,15,0.25,4}};
-static const ResistorCombinations generator(parts);
+static const ResistorNetworks generator(parts);
 
 static void printCombo(const Combo& c) {
     Serial.printf("%-27s R=%9.5f ohm  Pmax=%7.4f W  Imax=%7.4f A  Umax=%7.4f V  RSS=%7.4f %%\n",

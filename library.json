@@ -1,14 +1,31 @@
 {
-  "name": "ResistorCombinations",
-  "version": "0.6.0",
-  "description": "Header-only C++11 library for inventory-aware series/parallel resistor enumeration, nearest search, electrical limits and allocation-free sorting.",
-  "keywords": ["resistor", "series", "parallel", "electronics", "esp32"],
-  "authors": [{"name": "ResistorCombinations contributors"}],
+  "name": "ResistorNetworks",
+  "version": "0.8.0",
+  "description": "Header-only C++11 resistor network enumeration and E-series SafeFit voltage divider synthesis.",
+  "keywords": [
+    "resistor",
+    "series",
+    "parallel",
+    "electronics",
+    "esp32",
+    "voltage-divider",
+    "adc",
+    "e-series"
+  ],
+  "authors": [
+    {
+      "name": "ResistorNetworks contributors"
+    }
+  ],
   "repository": {
     "type": "git",
-    "url": "https://github.com/CastilloDelSol/ResistorCombinations.git"
+    "url": "https://github.com/CastilloDelSol/ResistorNetworks.git"
   },
   "frameworks": "arduino",
-  "platforms": "espressif32",
-  "headers": "ResistorCombinations.h"
+  "platforms": "*",
+  "headers": [
+    "ResistorNetworks.h",
+    "VoltageDivider.h",
+    "ESeries.h"
+  ]
 }

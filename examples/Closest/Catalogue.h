@@ -1,5 +1,5 @@
 #pragma once
-#include <ResistorCombinations.h>
+#include <ResistorNetworks.h>
 using resistor::Resistor;
 
 const double tol_percent = 0.1;

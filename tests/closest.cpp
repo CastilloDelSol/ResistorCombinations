@@ -1,11 +1,11 @@
 #include <cstdio>
-#include <ResistorCombinations.h>
+#include <ResistorNetworks.h>
 #include "../examples/Closest/Catalogue.h"
 
 using namespace resistor;
 
 int main() {
-    const ResistorCombinations generator(resistors);
+    const ResistorNetworks generator(resistors);
     const double target = 9500.0;
     std::printf("Closest 10 combinations to %.3f ohm\n", target);
     std::printf("%-24s %-2s %12s %12s %12s %12s %15s %12s %12s %10s %10s %10s\n",

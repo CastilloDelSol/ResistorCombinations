@@ -1,6 +1,6 @@
 #ifndef RESISTOR_BENCHMARK_CATALOGUE_H
 #define RESISTOR_BENCHMARK_CATALOGUE_H
-#include <ResistorCombinations.h>
+#include <ResistorNetworks.h>
 
 // Example 34-type inventory, stock capped at four; tolerance and TCR
 // assumptions only. This catalogue is intended for performance testing.
